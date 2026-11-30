@@ -5,35 +5,23 @@ import {
 import { Outlet } from "react-router-dom";
 
 import { Header2 } from "./Header2";
+import { OrientacaoApp } from "./OrientacaoApp";
 import Footer2 from "./Footer2";
 import { MenuLateral } from "./MenuLateral";
 
 import { LayoutContexto } from "../contexts/LayoutContexto";
 
-import { useAutenticacao } from "../hooks/useAutenticacao";
 
-import PerfilImagem from "../assets/img/Perfil.png";
 
 import estilos from "./MainLayout2.module.css";
+import { useAutenticacao } from "../hooks/useAutenticacao";
 
 function MainLayout2() {
   const {
     menuAbertoContexto,
   } = useContext(LayoutContexto);
+  const { perfil, carregando } = useAutenticacao();
 
-  const {
-    perfil,
-    usuarioFirebase,
-  } = useAutenticacao();
-
-  const nome =
-    perfil?.nome ??
-    usuarioFirebase?.email?.split("@")[0] ??
-    "Atleta";
-
-  const frasePerfil =
-    perfil?.frasePerfil ??
-    "Evoluir um treino de cada vez.";
 
   return (
     <div className={estilos.conteiner}>
@@ -46,13 +34,9 @@ function MainLayout2() {
             : estilos.menuFechado
         }`}
       >
-        <Header2
-          nome={nome}
-          fotoPerfil={PerfilImagem}
-          frasePerfil={frasePerfil}
-        />
+        <Header2 />
 
-        <Outlet />
+        {carregando ? null : perfil?.origem === "web" ? <OrientacaoApp /> : <Outlet />}
 
         <Footer2 />
       </main>

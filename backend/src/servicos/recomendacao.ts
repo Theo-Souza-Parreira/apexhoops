@@ -10,8 +10,10 @@ export type PerfilUsuario = {
     posicao?: string;
     foco?: string;
     tempoTreino?: string;
+    frequencia?: string;
     locais?: string[];
     habilidadesBasquete?: string[];
+    habilidadesFisico?: string[];
 };
 
 const TODOS_NIVEIS = ["Iniciante", "Intermediário", "Avançado"];
@@ -19,7 +21,7 @@ const TODOS_NIVEIS = ["Iniciante", "Intermediário", "Avançado"];
 function niveisAceitos(nivel?: string): string[] {
     if (nivel === "Avançado") return [...TODOS_NIVEIS];
     if (nivel === "Intermediário") return ["Iniciante", "Intermediário"];
-    return ["Iniciante"]; // default e Iniciante
+    return ["Iniciante"];
 }
 
 function quantidadeExercicios(tempoTreino?: string): number {
@@ -35,7 +37,7 @@ function quantidadeExercicios(tempoTreino?: string): number {
 function tiposDoFoco(foco?: string): Array<"bola" | "fisico"> {
     if (foco === "basquete") return ["bola"];
     if (foco === "fisico")   return ["fisico"];
-    return ["bola", "fisico"]; // ambos ou default
+    return ["bola", "fisico"];
 }
 
 function atributoMaisFraco(
@@ -53,13 +55,11 @@ function atributoMaisFraco(
         }
     }
 
-    // Fallback 1: primeira habilidade marcada no cadastro
     if (!menor && habilidadesBasquete && habilidadesBasquete.length > 0) {
         const primeira = habilidadesBasquete[0] as AtributoTreino;
         if (primeira in atributos) return primeira;
     }
 
-    // Fallback 2: Arremesso como padrão
     return "Arremesso";
 }
 
@@ -99,13 +99,6 @@ function aplicarFiltros(
     });
 }
 
-/**
- * Afrouxa os filtros na ordem:
- *   1. tudo
- *   2. libera o nível
- *   3. libera a posição
- *   4. libera o local
- */
 function poolComAfrouxamento(
     catalogo: ExercicioTreino[],
     tipo: "bola" | "fisico",
@@ -168,7 +161,6 @@ export function recomendarTreino(
     let escolhidos: ExercicioTreino[] = [];
 
     if (tipos.length === 2) {
-        // Ambos: metade de cada, bola primeiro
         const metadeBola = Math.ceil(quantidade / 2);
         const metadeFisico = quantidade - metadeBola;
         escolhidos = [
@@ -182,7 +174,6 @@ export function recomendarTreino(
     }
 
     if (escolhidos.length === 0) {
-        // Último recurso: qualquer exercício (não deveria acontecer)
         escolhidos = catalogo.slice(0, quantidade);
     }
 

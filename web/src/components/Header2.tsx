@@ -7,19 +7,14 @@ import estilos from "./Header2.module.css";
 export function Header2() {
   const { perfil } = useAutenticacao();
 
-  const nome = perfil?.nome?.trim() || "Atleta";
+  const nome = perfil?.nome?.trim() || "—";
 
   const primeiroNome =
-    nome.split(/\s+/)[0] || "Atleta";
-
-  const fotoPerfil = perfil?.fotoPerfil;
-
-  const frasePerfil =
-    perfil?.frasePerfil ||
-    "Evoluir um treino de cada vez.";
+    nome.split(/\s+/)[0] || "—";
 
   const inicial =
-    primeiroNome.charAt(0).toUpperCase();
+    primeiroNome === "—" ? "—" : primeiroNome.charAt(0).toUpperCase();
+  const fotoPerfil = perfil?.fotoPerfil;
 
   return (
     <header className={estilos.header}>
@@ -28,7 +23,7 @@ export function Header2() {
           Olá, <span>{primeiroNome}</span>
         </h1>
 
-        <p>Pronto para evoluir hoje?</p>
+        <p>{perfil?.email ?? "—"}</p>
       </div>
 
       <Link
@@ -37,21 +32,15 @@ export function Header2() {
         aria-label="Ir para o perfil"
       >
         <div className={estilos.perfilTexto}>
-          <strong>Atleta Apex Hoops</strong>
-
-          <span>{frasePerfil}</span>
+          <strong>{perfil?.posicao ?? "—"}</strong>
+          <span>{perfil?.nivel ?? "—"}</span>
         </div>
 
         <div className={estilos.avatar}>
           {fotoPerfil ? (
-            <img
-              src={fotoPerfil}
-              alt={`Foto de perfil de ${primeiroNome}`}
-            />
+            <img src={fotoPerfil} alt={`Foto de perfil de ${primeiroNome}`} />
           ) : (
-            <span aria-hidden="true">
-              {inicial}
-            </span>
+            <span aria-hidden="true">{inicial}</span>
           )}
         </div>
       </Link>

@@ -101,12 +101,13 @@ function Validacoes() {
 const rotasAutenticadasForaDasTabs = ['treino-iniciar', 'treino-criar', 'treino-categoria'];
 
 const grupoProtegido = segments[0] === '(tabs)'
+const rotaCadastro = segments[0] === 'novoUsuario'
 const areaAutenticada = grupoProtegido || rotasAutenticadasForaDasTabs.includes(segments[0]);
 
 if (!usuarioContexto && areaAutenticada) {
   router.replace('/'); // Redireciona para login (usuário não logado)
-} else if (usuarioContexto && !areaAutenticada) {
-  router.replace('/(tabs)/home'); // Redireciona para tela Inicial (se já estiver logado)
+} else if (usuarioContexto && !areaAutenticada && !rotaCadastro) {
+  router.replace(usuarioContexto.origem === 'web' ? '/novoUsuario' : '/(tabs)/home');
 }
   }, [usuarioContexto, conectadoFirebase, fontesCarregadas, carregando, segments]);
 

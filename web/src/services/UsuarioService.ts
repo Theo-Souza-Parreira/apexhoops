@@ -40,6 +40,7 @@ export async function criarUsuario(
     uid: dados.uid,
     nome: dados.nome,
     email: dados.email,
+    origem: "web",
     perfilCompleto: false,
   };
 

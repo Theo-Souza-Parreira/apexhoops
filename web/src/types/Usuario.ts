@@ -19,6 +19,7 @@ export type MaoDominante =
 
 export type UsuarioTipo = {
   uid: string;
+  origem?: "web" | "app";
 
   nome: string;
   email: string;
