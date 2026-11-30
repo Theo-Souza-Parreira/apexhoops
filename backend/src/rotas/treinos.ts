@@ -4,11 +4,17 @@ import { banco } from "../firebase";
 import { autenticar } from "../middleware/autenticar";
 import { calcularAtributos } from "../servicos/atributos";
 import { recomendarTreino, PerfilUsuario } from "../servicos/recomendacao";
-import { CATALOGO } from "../catalogo";
-import { RegistroTreino } from "../tipos/Treino";
+import { ExercicioTreino, RegistroTreino } from "../tipos/Treino";
 import { CONFIG } from "../config";
 
 export const rotaTreinos = Router();
+
+async function lerCatalogo(): Promise<ExercicioTreino[]> {
+    const snap = await banco.collection("exercicios").get();
+    return snap.docs.map(
+        (d) => ({ id: d.id, ...d.data() } as ExercicioTreino)
+    );
+}
 
 rotaTreinos.get("/treinos/recomendado", autenticar, async (_req, res) => {
     try {
@@ -36,8 +42,11 @@ rotaTreinos.get("/treinos/recomendado", autenticar, async (_req, res) => {
         );
         const atributos = calcularAtributos(registros);
 
-        // 3. Recomendação
-        const treino = recomendarTreino(perfil, atributos, CATALOGO);
+        // 3. Catálogo (do Firestore, fonte única da verdade)
+        const catalogo = await lerCatalogo();
+
+        // 4. Recomendação
+        const treino = recomendarTreino(perfil, atributos, catalogo);
 
         res.json(treino);
     } catch (erro) {

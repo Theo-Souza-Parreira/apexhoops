@@ -32,7 +32,6 @@ import type {
     UsuarioTipo,
 } from "../../types/Usuario";
 
-import PerfilImagem from "../../assets/img/Perfil.png";
 
 import estilos from "./Perfil.module.css";
 
@@ -40,12 +39,12 @@ type PerfilFormulario = {
     nome: string;
     frasePerfil: string;
     cidade: string;
-    nivel: NivelAtleta;
-    posicao: Posicao;
+    nivel: NivelAtleta | "";
+    posicao: Posicao | "";
     altura: string;
     peso: string;
     dataNascimento: string;
-    maoDominante: MaoDominante;
+    maoDominante: MaoDominante | "";
     focoPrincipal: string;
     descricaoFoco: string;
     prioridadeTecnica: string;
@@ -62,12 +61,12 @@ const perfilVazio: PerfilFormulario = {
     nome: "",
     frasePerfil: "",
     cidade: "",
-    nivel: "Iniciante",
-    posicao: "Armador",
+    nivel: "",
+    posicao: "",
     altura: "",
     peso: "",
     dataNascimento: "",
-    maoDominante: "Direita",
+    maoDominante: "",
     focoPrincipal: "",
     descricaoFoco: "",
     prioridadeTecnica: "",
@@ -101,8 +100,8 @@ function converterPerfilParaFormulario(
         frasePerfil:
             perfil.frasePerfil ?? "",
         cidade: perfil.cidade ?? "",
-        nivel: perfil.nivel ?? "Iniciante",
-        posicao: perfil.posicao ?? "Armador",
+        nivel: perfil.nivel ?? "",
+        posicao: perfil.posicao ?? "",
         altura:
             perfil.altura !== undefined
                 ? String(perfil.altura).replace(".", ",")
@@ -114,7 +113,7 @@ function converterPerfilParaFormulario(
         dataNascimento:
             perfil.dataNascimento ?? "",
         maoDominante:
-            perfil.maoDominante ?? "Direita",
+            perfil.maoDominante ?? "",
         focoPrincipal:
             perfil.focoPrincipal ?? "",
         descricaoFoco:
@@ -169,7 +168,6 @@ export function Perfil() {
         usuarioFirebase,
         perfil,
         recarregarPerfil,
-        atualizarFotoPerfil,
     } = useAutenticacao();
 
     const [rascunho, setRascunho] =
@@ -182,14 +180,9 @@ export function Perfil() {
     const [editando, setEditando] =
         useState(false);
 
-    const [arquivoFoto, setArquivoFoto] =
-        useState<File | null>(null);
-
-    const [previaFoto, setPreviaFoto] =
-        useState<string | null>(null);
-
-    const inputFotoRef =
-        useRef<HTMLInputElement>(null);
+    const setArquivoFoto = (_arquivo: File | null) => undefined;
+    const setPreviaFoto = (_foto: string | null) => undefined;
+    const inputFotoRef = useRef<HTMLInputElement>(null);
 
     const [salvando, setSalvando] =
         useState(false);
@@ -199,14 +192,6 @@ export function Perfil() {
 
     const [mensagemSucesso, setMensagemSucesso] =
         useState("");
-
-    useEffect(() => {
-        if (!previaFoto) {
-            return;
-        }
-
-        return () => URL.revokeObjectURL(previaFoto);
-    }, [previaFoto]);
 
     useEffect(() => {
         if (!perfil || editando) {
@@ -331,8 +316,8 @@ export function Perfil() {
                     cidade: rascunho.cidade.trim(),
 
 
-                    nivel: rascunho.nivel,
-                    posicao: rascunho.posicao,
+                    ...(rascunho.nivel ? { nivel: rascunho.nivel } : {}),
+                    ...(rascunho.posicao ? { posicao: rascunho.posicao } : {}),
 
                     altura,
                     peso,
@@ -340,8 +325,7 @@ export function Perfil() {
                     dataNascimento:
                         rascunho.dataNascimento,
 
-                    maoDominante:
-                        rascunho.maoDominante,
+                    ...(rascunho.maoDominante ? { maoDominante: rascunho.maoDominante } : {}),
 
                     focoPrincipal:
                         rascunho.focoPrincipal.trim(),
@@ -360,10 +344,6 @@ export function Perfil() {
                     perfilCompleto: true,
                 },
             );
-
-            if (arquivoFoto) {
-                await atualizarFotoPerfil(arquivoFoto);
-            }
 
             await recarregarPerfil();
 
@@ -502,18 +482,15 @@ export function Perfil() {
 
 
                     <div className={estilos.controleFoto}>
-                        <div className={estilos.fotoPerfil}>
-                            <img
-                            src={
-                                previaFoto ??
-                                perfil.fotoPerfil ??
-                                PerfilImagem
-                            }
-                            alt={`Foto de perfil de ${dadosExibidos.nome}`}
-                            />
+                        <div className={estilos.fotoPerfil} aria-hidden="true">
+                            {perfil.fotoPerfil ? (
+                                <img src={perfil.fotoPerfil} alt="Foto de perfil" />
+                            ) : (
+                                dadosExibidos.nome?.trim().charAt(0).toUpperCase() || "—"
+                            )}
                         </div>
 
-                        {editando && (
+                        {false && editando && (
                             <>
                             <button
                                 type="button"
@@ -621,7 +598,7 @@ export function Perfil() {
                                 <h2>{dadosExibidos.nome}</h2>
                             )}
 
-                            <p>Atleta Apex Hoops</p>
+                            <p>{usuarioFirebase?.email ?? "—"}</p>
 
                             {editando ? (
                                 <input
@@ -630,7 +607,7 @@ export function Perfil() {
                                     maxLength={60}
                                     value={rascunho.frasePerfil}
                                     aria-label="Frase do atleta"
-                                    placeholder="Ex.: Evoluir um treino de cada vez."
+                                    placeholder="Digite uma frase (opcional)."
                                     onChange={(event) =>
                                         atualizarCampo(
                                             "frasePerfil",
@@ -640,8 +617,7 @@ export function Perfil() {
                                 />
                             ) : (
                                 <span>
-                                    {dadosExibidos.frasePerfil ||
-                                        "Evoluir um treino de cada vez."}
+                                    {dadosExibidos.frasePerfil || "—"}
                                 </span>
                             )}  
 
@@ -742,7 +718,7 @@ export function Perfil() {
                             />
 
                             <span>
-                                Atleta Apex Hoops
+                                {perfil?.email ?? "—"}
                             </span>
                         </div>
                     </div>
@@ -1243,8 +1219,9 @@ export function Perfil() {
                             <span>Plano</span>
 
                             <strong>
-                                Desenvolvimento de{" "}
-                                {dadosExibidos.posicao}
+                                {dadosExibidos.posicao
+                                    ? `Desenvolvimento de ${dadosExibidos.posicao}`
+                                    : "—"}
                             </strong>
                         </div>
 

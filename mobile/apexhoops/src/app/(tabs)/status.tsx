@@ -1,7 +1,13 @@
-import { StyleSheet, Text, View, ScrollView } from "react-native";
+import {
+    ActivityIndicator,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-import { useState, useEffect } from "react";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "expo-router";
 
 import { Cores } from "@/constants/Cores";
 import { Fontes } from "@/constants/Fontes";
@@ -11,232 +17,217 @@ import PainelAtributo from "@/components/PainelAtributo";
 
 import { chamarApi } from "@/services/Api";
 import { useAutenticacao } from "@/hooks/useAutenticacao";
+import { AtributoTreino } from "@/types/Treino";
 
-type DadoHistorico = {
-    periodo: string;
-    minutos: number;
+type DadoHistorico = { periodo: string; minutos: number };
+type DadoDesempenhoMensal = { periodo: string; acertos: number; erros: number };
+type DadosEficiencia = { mensal: DadoDesempenhoMensal[] };
+
+type RespostaAtributos = {
+    versaoCalculo: number;
+    registrosConsiderados: number;
+    atributos: Record<AtributoTreino, number | null>;
 };
 
-type DadoDesempenhoMensal = {
-    periodo: string;
-    acertos: number;
-    erros: number;
+type RespostaHistorico = {
+    atributo: AtributoTreino;
+    historico: DadoHistorico[];
+    eficiencia: DadosEficiencia;
 };
 
-type DadosEficiencia = {
-    mensal: DadoDesempenhoMensal[];
+const ATRIBUTOS_VAZIOS: Record<AtributoTreino, number | null> = {
+    Arremesso: null,
+    Finalização: null,
+    Passe: null,
+    Drible: null,
+    Condicionamento: null,
+    "Mão Fraca": null,
+    Defesa: null,
 };
-
 
 export default function Status() {
 
     const { usuarioContexto, carregando } = useAutenticacao();
 
-    const [atributoSelecionado, setAtributoSelecionado] =
-        useState<string | null>(null);
+    const [atributos, setAtributos] = useState<Record<AtributoTreino, number | null>>(ATRIBUTOS_VAZIOS);
+    const [atributoSelecionado, setAtributoSelecionado] = useState<AtributoTreino | null>(null);
 
-    const [carregandoApi, setCarregandoApi] = useState(false);
-    const [erroApi, setErroApi] = useState<string | null>(null);
+    const [carregandoAtributos, setCarregandoAtributos] = useState(true);
+    const [erroAtributos, setErroAtributos] = useState<string | null>(null);
+
+    const [historico, setHistorico] = useState<DadoHistorico[]>([]);
+    const [eficiencia, setEficiencia] = useState<DadosEficiencia | null>(null);
+    const [carregandoHistorico, setCarregandoHistorico] = useState(false);
 
     // --------------------------------------------------
-    // Busca os atributos só quando a sessão estiver pronta
+    // 1) Busca os atributos SEMPRE que a tela ganha foco
     // --------------------------------------------------
-    useEffect(() => {
-        if (carregando || !usuarioContexto) return;
+    useFocusEffect(
+        useCallback(() => {
+            if (carregando || !usuarioContexto) return;
 
-        let cancelado = false;
+            let cancelado = false;
+            setCarregandoAtributos(true);
+            setErroAtributos(null);
+            console.log("🟢 [Status] Foco — chamando /v1/atributos...");
 
-        async function buscarAtributos() {
-            setCarregandoApi(true);
-            setErroApi(null);
+            chamarApi<RespostaAtributos>("/v1/atributos")
+                .then((dados) => {
+                    console.log("🟢 [Status] RESPOSTA:", JSON.stringify(dados));
+                    if (!cancelado) setAtributos(dados.atributos);
+                })
+                .catch((erro: any) => {
+                    console.log("🔴 [Status] ERRO:", erro.message);
+                    if (!cancelado) setErroAtributos(erro.message);
+                })
+                .finally(() => {
+                    if (!cancelado) setCarregandoAtributos(false);
+                });
 
-            try {
-                const dados = await chamarApi("/v1/atributos");
-                if (!cancelado) {
-                    console.log("ATRIBUTOS:", JSON.stringify(dados));
-                }
-            } catch (erro: any) {
-                if (!cancelado) {
-                    console.log("ERRO API:", erro.message);
-                    setErroApi(erro.message);
-                }
-            } finally {
-                if (!cancelado) setCarregandoApi(false);
+            return () => { cancelado = true; };
+        }, [carregando, usuarioContexto])
+    );
+
+    // --------------------------------------------------
+    // 2) Busca o histórico quando um atributo é selecionado
+    // --------------------------------------------------
+    useFocusEffect(
+        useCallback(() => {
+            if (!atributoSelecionado) {
+                setHistorico([]);
+                setEficiencia(null);
+                return;
             }
-        }
 
-        buscarAtributos();
+            let cancelado = false;
+            setCarregandoHistorico(true);
+            setHistorico([]);
+            setEficiencia(null);
 
-        return () => {
-            cancelado = true;
-        };
-    }, [carregando, usuarioContexto]);
+            chamarApi<RespostaHistorico>(
+                `/v1/registros/${encodeURIComponent(atributoSelecionado)}`
+            )
+                .then((dados) => {
+                    if (!cancelado) {
+                        setHistorico(dados.historico);
+                        setEficiencia(dados.eficiencia);
+                    }
+                })
+                .catch((erro: any) => {
+                    if (!cancelado) {
+                        console.log("ERRO API (histórico):", erro.message);
+                    }
+                })
+                .finally(() => {
+                    if (!cancelado) setCarregandoHistorico(false);
+                });
 
-    const historicoPorAtributo: Record<string, DadoHistorico[]> = {
+            return () => { cancelado = true; };
+        }, [atributoSelecionado])
+    );
 
-        "Arremesso": [
-            { periodo: "JAN", minutos: 180 },
-            { periodo: "FEV", minutos: 220 },
-            { periodo: "MAR", minutos: 280 },
-            { periodo: "ABR", minutos: 250 },
-            { periodo: "MAI", minutos: 320 },
-            { periodo: "JUN", minutos: 290 },
-            { periodo: "JUL", minutos: 350 },
-            { periodo: "AGO", minutos: 310 },
-        ],
+    if (carregando || (carregandoAtributos && !erroAtributos)) {
+        return (
+            <SafeAreaView style={estilos.container}>
+                <View style={estilos.centro}>
+                    <ActivityIndicator size="large" color={Cores.laranja} />
+                    <Text style={estilos.info}>Carregando estatísticas...</Text>
+                </View>
+            </SafeAreaView>
+        );
+    }
 
-        "Finalização": [
-            { periodo: "JAN", minutos: 120 },
-            { periodo: "FEV", minutos: 160 },
-            { periodo: "MAR", minutos: 190 },
-            { periodo: "ABR", minutos: 230 },
-            { periodo: "MAI", minutos: 210 },
-            { periodo: "JUN", minutos: 270 },
-            { periodo: "JUL", minutos: 300 },
-            { periodo: "AGO", minutos: 280 },
-        ],
-
-        "Drible": [
-            { periodo: "JAN", minutos: 200 },
-            { periodo: "FEV", minutos: 240 },
-            { periodo: "MAR", minutos: 220 },
-            { periodo: "ABR", minutos: 280 },
-            { periodo: "MAI", minutos: 310 },
-            { periodo: "JUN", minutos: 290 },
-            { periodo: "JUL", minutos: 340 },
-            { periodo: "AGO", minutos: 360 },
-        ],
-
-        "Condicionamento": [
-            { periodo: "JAN", minutos: 150 },
-            { periodo: "FEV", minutos: 180 },
-            { periodo: "MAR", minutos: 300 },
-            { periodo: "ABR", minutos: 250 },
-            { periodo: "MAI", minutos: 350 },
-            { periodo: "JUN", minutos: 200 },
-            { periodo: "JUL", minutos: 20 },
-            { periodo: "AGO", minutos: 150 },
-        ],
-
-        "Mão Fraca": [
-            { periodo: "JAN", minutos: 100 },
-            { periodo: "FEV", minutos: 140 },
-            { periodo: "MAR", minutos: 180 },
-            { periodo: "ABR", minutos: 220 },
-            { periodo: "MAI", minutos: 260 },
-            { periodo: "JUN", minutos: 240 },
-            { periodo: "JUL", minutos: 300 },
-            { periodo: "AGO", minutos: 280 },
-        ],
-
-        "Defesa": [
-            { periodo: "JAN", minutos: 170 },
-            { periodo: "FEV", minutos: 210 },
-            { periodo: "MAR", minutos: 230 },
-            { periodo: "ABR", minutos: 280 },
-            { periodo: "MAI", minutos: 260 },
-            { periodo: "JUN", minutos: 310 },
-            { periodo: "JUL", minutos: 290 },
-            { periodo: "AGO", minutos: 340 },
-        ],
-    };
-    
-    
-    const eficienciaPorAtributo: Record<string, DadosEficiencia> = {
-        "Arremesso": {
-            mensal: [
-                { periodo: "JAN", acertos: 12, erros: 8 },
-                { periodo: "FEV", acertos: 15, erros: 5 },
-                { periodo: "MAR", acertos: 18, erros: 7 },
-                { periodo: "ABR", acertos: 16, erros: 9 },
-                { periodo: "MAI", acertos: 20, erros: 10 },
-                { periodo: "JUN", acertos: 17, erros: 13 },
-                { periodo: "JUL", acertos: 18, erros: 12 },
-                { periodo: "AGO", acertos: 14, erros: 6 },
-            ],
-        },
-
-        "Finalização": {
-            mensal: [
-                { periodo: "JAN", acertos: 8, erros: 5 },
-                { periodo: "FEV", acertos: 10, erros: 4 },
-                { periodo: "MAR", acertos: 12, erros: 6 },
-                { periodo: "ABR", acertos: 9, erros: 5 },
-                { periodo: "MAI", acertos: 11, erros: 3 },
-                { periodo: "JUN", acertos: 13, erros: 4 },
-                { periodo: "JUL", acertos: 12, erros: 5 },
-                { periodo: "AGO", acertos: 10, erros: 3 },
-            ],
-        },
-
-        "Mão Fraca": {
-            mensal: [
-                { periodo: "JAN", acertos: 3, erros: 7 },
-                { periodo: "FEV", acertos: 4, erros: 6 },
-                { periodo: "MAR", acertos: 5, erros: 5 },
-                { periodo: "ABR", acertos: 6, erros: 4 },
-                { periodo: "MAI", acertos: 5, erros: 5 },
-                { periodo: "JUN", acertos: 7, erros: 3 },
-                { periodo: "JUL", acertos: 6, erros: 4 },
-                { periodo: "AGO", acertos: 6, erros: 4 },
-            ],
-        },
-    };
+    if (erroAtributos) {
+        return (
+            <SafeAreaView style={estilos.container}>
+                <View style={estilos.centro}>
+                    <Text style={estilos.erro}>
+                        Não foi possível carregar suas estatísticas.
+                    </Text>
+                    <Text style={estilos.erroDetalhe}>{erroAtributos}</Text>
+                </View>
+            </SafeAreaView>
+        );
+    }
 
     return (
-
-            <SafeAreaView style={estilos.container}>
-
+        <SafeAreaView style={estilos.container}>
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ flexGrow: 1 }}
+            >
                 <View style={estilos.cabecalho}>
-                    <Text style={estilos.titulo}>
-                        Estatísticas
-                    </Text>
+                    <Text style={estilos.titulo}>Estatísticas</Text>
                 </View>
 
                 <GraficoRadar
-                    onSelecionarAtributo={setAtributoSelecionado}
+                    onSelecionarAtributo={(nome) =>
+                        setAtributoSelecionado(nome as AtributoTreino)
+                    }
+                    valores={atributos}
                     tamanho={260}
                 />
 
-                {atributoSelecionado && (
+                {atributoSelecionado && carregandoHistorico && (
+                    <View style={estilos.centroHistorico}>
+                        <ActivityIndicator size="small" color={Cores.laranja} />
+                        <Text style={estilos.info}>Carregando histórico...</Text>
+                    </View>
+                )}
+
+                {atributoSelecionado && !carregandoHistorico && (
                     <PainelAtributo
                         atributo={atributoSelecionado}
-                        dadosHistorico={historicoPorAtributo[atributoSelecionado]}
+                        dadosHistorico={historico}
+                        dadosEficiencia={eficiencia ?? undefined}
                         onFechar={() => setAtributoSelecionado(null)}
                     />
                 )}
-            </SafeAreaView>
+            </ScrollView>
+        </SafeAreaView>
     );
 }
 
 const estilos = StyleSheet.create({
-
-    fundo: {
+    container: { flex: 1, paddingHorizontal: 24, paddingTop: 10 },
+    centro: {
         flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 12,
     },
-
-    container: {
-        flex: 1,
-        paddingHorizontal: 24,
-        paddingTop: 10,
+    centroHistorico: {
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 40,
+        gap: 10,
     },
-
     cabecalho: {
         marginBottom: 30,
         marginTop: 15,
         alignItems: "center",
     },
-
     titulo: {
         color: Cores.branco,
         fontFamily: Fontes.titulo2,
         fontSize: Fontes.grande4,
     },
-
-    radarContainer: {
-        alignItems: "center",
-        justifyContent: "center",
-        flex: 1,
+    info: {
+        color: Cores.textoSecundaria,
+        fontFamily: Fontes.secundaria,
+        fontSize: Fontes.pequeno,
+        textAlign: "center",
     },
-
+    erro: {
+        color: Cores.laranja,
+        fontFamily: Fontes.titulo2,
+        fontSize: Fontes.medio1,
+        textAlign: "center",
+    },
+    erroDetalhe: {
+        color: Cores.textoSecundaria,
+        fontFamily: Fontes.secundaria,
+        fontSize: Fontes.pequeno,
+        textAlign: "center",
+    },
 });

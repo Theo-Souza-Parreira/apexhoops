@@ -3,6 +3,14 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useState } from "react";
+import { Alert, Image } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { doc, updateDoc } from "firebase/firestore";
+import { autenticacao, banco } from "@/services/Firebase";
+import { enviarImagem } from "@/services/uploadImagem";
+
+
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import { Cores } from "@/constants/Cores";
@@ -21,7 +29,65 @@ const nomesPosicao: Record<string, string> = {
 
 export default function Perfil() {
 
-    const { usuarioContexto, deslogar, deslogarContexto } = useAutenticacao();
+    const { usuarioContexto, deslogar, deslogarContexto, logarContexto } =
+        useAutenticacao();
+
+        const [enviandoFoto, setEnviandoFoto] = useState(false);
+
+        async function alterarFotoPerfil() {
+        try {
+            const permissao =
+            await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+            if (!permissao.granted) {
+            Alert.alert(
+                "Permissão necessária",
+                "Permita o acesso à galeria para escolher sua foto."
+            );
+            return;
+            }
+
+            const resultado = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+            });
+
+            if (resultado.canceled) return;
+
+            const uid = autenticacao.currentUser?.uid;
+
+            if (!uid || !usuarioContexto) {
+            Alert.alert("Erro", "Não foi possível identificar sua conta.");
+            return;
+            }
+
+            setEnviandoFoto(true);
+
+            const urlFoto = await enviarImagem(resultado.assets[0].uri);
+
+            await updateDoc(doc(banco, "usuarios", uid), {
+            fotoPerfil: urlFoto,
+            });
+
+            await logarContexto({
+            ...usuarioContexto,
+            fotoPerfil: urlFoto,
+            });
+
+            Alert.alert("Sucesso", "Sua foto de perfil foi atualizada!");
+        } catch (erro) {
+            console.error("Erro ao atualizar foto:", erro);
+
+            Alert.alert(
+            "Não foi possível atualizar",
+            erro instanceof Error ? erro.message : "Tente novamente."
+            );
+        } finally {
+            setEnviandoFoto(false);
+        }
+        }
 
     const sair = async () => {
         await deslogar();
@@ -52,10 +118,35 @@ export default function Perfil() {
 
                     <View style={estilos.cabecalho}>
 
-                        <View style={estilos.perfilIcone}>
-                            <View style={estilos.perfilCabeca} />
-                            <View style={estilos.perfilCorpo} />
-                        </View>
+                        <Pressable
+                            style={estilos.perfilIcone}
+                            onPress={alterarFotoPerfil}
+                            disabled={enviandoFoto}
+                            accessibilityLabel="Alterar foto de perfil"
+                        >
+                            {usuarioContexto?.fotoPerfil ? (
+                                <Image
+                                source={{ uri: usuarioContexto.fotoPerfil }}
+                                style={estilos.fotoPerfil}
+                                />
+                            ) : (
+                                <View style={estilos.iconePerfilPadrao}>
+                                <MaterialIcons
+                                    name="person"
+                                    size={48}
+                                    color={Cores.laranja}
+                                />
+                                </View>
+                            )}
+
+                            <View style={estilos.botaoCamera}>
+                                <MaterialIcons
+                                    name={enviandoFoto ? "hourglass-top" : "camera-alt"}
+                                    size={16}
+                                    color="#FFFFFF"
+                                />
+                            </View>
+                        </Pressable>
 
                         <Text style={estilos.nome}>
                             {usuarioContexto?.nome ?? "—"}
@@ -188,29 +279,33 @@ const estilos = StyleSheet.create({
         marginBottom: 14,
     },
 
-    perfilCabeca: {
-        width: 22,
-        height: 22,
-
-        borderWidth: 2.5,
-        borderColor: Cores.laranja,
-
-        borderRadius: 22,
-
-        marginBottom: 3,
+    fotoPerfil: {
+        width: 90,
+        height: 90,
+        borderRadius: 45,
     },
 
-    perfilCorpo: {
-        width: 44,
-        height: 24,
+    iconePerfilPadrao: {
+        width: 90,
+        height: 90,
+        borderRadius: 45,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: Cores.preto,
+    },
 
-        borderWidth: 2.5,
-        borderColor: Cores.laranja,
-
-        borderBottomWidth: 0,
-
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
+    botaoCamera: {
+        position: "absolute",
+        right: 0,
+        bottom: 0,
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: Cores.laranja,
+        borderWidth: 2,
+        borderColor: Cores.preto,
     },
 
     nome: {
@@ -315,5 +410,6 @@ const estilos = StyleSheet.create({
         fontFamily: Fontes.titulo2,
         fontSize: Fontes.medio1,
     },
+
 
 });

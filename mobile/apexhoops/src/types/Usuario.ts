@@ -1,5 +1,6 @@
 export type UsuarioTipo = {
     codigo: string
+    origem?: "web" | "app"
     nome: string
     email: string
     senha: string
@@ -15,7 +16,9 @@ export type UsuarioTipo = {
 
     experiencia: string
 
-    // novos
+      // Foto de perfil armazenada no Cloudinary
+    fotoPerfil?: string
+
     foco?: string                   // "basquete" | "fisico" | "ambos"
     habilidadesBasquete?: string[]  // nomes dos atributos do radar
     habilidadesFisico?: string[]    // "resistencia" | "forca" | "agilidade" | "explosao"

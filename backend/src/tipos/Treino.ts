@@ -55,3 +55,10 @@ export type TreinoRecomendado = {
     descricao: string;
     exercicios: ExercicioTreino[];
 };
+
+export type TreinoPersonalizado = {
+    id: string;
+    nome: string;
+    exercicios: ExercicioTreino[];
+    criadoEm: string;
+};

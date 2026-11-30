@@ -77,7 +77,8 @@ function BotaoAvancar({ ativo, onPress }: { ativo: boolean; onPress: () => void 
 
 export default function Cadastro() {
 
-  const { logarContexto } = useAutenticacao();
+  const { logarContexto, usuarioContexto } = useAutenticacao();
+  const modoCompletar = !!usuarioContexto?.codigo;
 
   const [fase, setFase] = useState<Fase>("perguntas");
   const [indice, setIndice] = useState(0);
@@ -101,6 +102,8 @@ export default function Cadastro() {
     frequencia: "",
     tempoTreino: "",
     locais: [],
+    autenticacao: "",
+    ...(usuarioContexto ?? {}),
   });
 
   const visiveis = Perguntas.filter((p) => !p.condicao || p.condicao(usuario));
@@ -141,7 +144,7 @@ export default function Cadastro() {
     } else if (indice > 0) {
       setIndice(indice - 1);
     } else {
-      router.back();
+      router.replace("/");
     }
   };
 
@@ -153,41 +156,62 @@ export default function Cadastro() {
   
   const criarConta = async () => {
 
-    const nome = usuario.nome.trim();
-    const email = usuario.email.trim();
+    const nome = usuario.nome.trim() || usuarioContexto?.nome?.trim() || "";
+    const email = usuario.email.trim() || usuarioContexto?.email?.trim() || "";
 
-    if (!nome || !email || !usuario.senha) {
+    if (!nome || !email || (!modoCompletar && !usuario.senha)) {
       Alert.alert("Campos obrigatórios", "Informe nome, e-mail e senha.");
       return;
     }
 
     try {
-      const resultado = await createUserWithEmailAndPassword(
+      if (modoCompletar && !autenticacao.currentUser) {
+        Alert.alert("Sessão expirada", "Entre novamente para concluir seu cadastro.");
+        router.replace("/login");
+        return;
+      }
+
+      const resultado = modoCompletar ? null : await createUserWithEmailAndPassword(
         autenticacao,
         email,
         usuario.senha
       );
 
-      const uid = resultado.user.uid;
+      const uid = autenticacao.currentUser?.uid ?? resultado?.user.uid;
+      if (!uid) {
+        Alert.alert("Sessão inválida", "Entre novamente para concluir o cadastro.");
+        router.replace("/login");
+        return;
+      }
 
-      // A senha nunca vai para o Firestore
-      const { senha: _senha, ...dados } = usuario;
-
+      // Monta somente dados serializáveis; senha nunca é gravada no Firestore.
       const dadosFinais = {
-        ...dados,
         codigo: uid,
         nome,
         email,
-        dataNascimento: dataParaISO(usuario.dataNascimento),
-        habilidadesBasquete: dados.foco === "fisico" ? [] : dados.habilidadesBasquete,
-        habilidadesFisico: dados.foco === "basquete" ? [] : dados.habilidadesFisico,
+        permissao: usuario.permissao ?? "usuario",
+        dataNascimento: dataParaISO(usuario.dataNascimento ?? ""),
+        altura: usuario.altura ?? "",
+        peso: usuario.peso ?? "",
+        posicao: usuario.posicao ?? "",
+        mao: usuario.mao ?? "",
+        nivel: usuario.nivel ?? "",
+        experiencia: usuario.experiencia ?? "",
+        foco: usuario.foco ?? "",
+        habilidadesBasquete: usuario.foco === "fisico" ? [] : (usuario.habilidadesBasquete ?? []),
+        habilidadesFisico: usuario.foco === "basquete" ? [] : (usuario.habilidadesFisico ?? []),
+        frequencia: usuario.frequencia ?? "",
+        tempoTreino: usuario.tempoTreino ?? "",
+        locais: usuario.locais ?? [],
+        autenticacao: usuario.autenticacao ?? "",
+        ...(usuario.fotoPerfil ? { fotoPerfil: usuario.fotoPerfil } : {}),
       };
       
-      await setDoc(doc(banco, "usuarios", uid), dadosFinais);
+      await setDoc(doc(banco, "usuarios", uid), { ...dadosFinais, origem: "app" }, { merge: true });
 
       await logarContexto({ ...dadosFinais, senha: "" });
 
-      Alert.alert("Cadastro realizado!", "Sua conta foi criada com sucesso.", [
+      Alert.alert(modoCompletar ? "Perfil concluído!" : "Cadastro realizado!", modoCompletar ? "Seus dados foram atualizados." : "Sua conta foi criada com sucesso.", [
         { text: "OK", onPress: () => router.replace("/(tabs)/home") },
       ]);
 
@@ -343,14 +367,14 @@ export default function Cadastro() {
                 onChangeText={(email) => setUsuario({ ...usuario, email })}
               />
 
-              <TextInput
+              {!modoCompletar && <TextInput
                 style={estilos.campo}
                 placeholder="Senha"
                 placeholderTextColor={Cores.cinza_clara}
                 secureTextEntry
                 value={usuario.senha}
                 onChangeText={(senha) => setUsuario({ ...usuario, senha })}
-              />
+              />}
 
               <Pressable
                 style={({ pressed }) => [estilos.botao, { opacity: pressed ? 0.9 : 1 }]}

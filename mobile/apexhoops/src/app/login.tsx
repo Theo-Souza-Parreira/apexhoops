@@ -47,6 +47,7 @@ export default function Login() {
     frequencia: "",
     tempoTreino: "",
     locais: [],
+    autenticacao: "",
   });
 
   const verificarUsuario = async () => {
@@ -97,8 +98,10 @@ export default function Login() {
         habilidadesFisico: dadosUsuario.habilidadesFisico ?? [],        frequencia: dadosUsuario.frequencia ?? "",
         tempoTreino: dadosUsuario.tempoTreino ?? "",
         locais: dadosUsuario.locais ?? [],
+        autenticacao: dadosUsuario.autenticacao ?? "",
+        origem: dadosUsuario.origem,
       });
-       router.replace("/(tabs)/home");
+       router.replace(dadosUsuario.origem === "web" ? "/novoUsuario" : "/(tabs)/home");
     } catch (error) {
       if (error instanceof FirebaseError) {
         switch (error.code) {

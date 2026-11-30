@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
     ActivityIndicator,
@@ -23,12 +23,21 @@ import { textoMeta, textoResultado } from "@/constants/Medicoes";
 import { useAutenticacao } from "@/hooks/useAutenticacao";
 import { chamarApi } from "@/services/Api";
 import { banco } from "@/services/Firebase";
-import { RegistroTreino, TreinoRecomendado } from "@/types/Treino";
+import {
+    ExercicioTreino,
+    RegistroTreino,
+    TreinoPersonalizado,
+    TreinoRecomendado,
+} from "@/types/Treino";
 import ExecucaoExercicio, { EstadoExercicio } from "@/components/ExecucaoExercicio";
 
 export default function TreinoIniciar() {
 
     const { usuarioContexto } = useAutenticacao();
+
+    const params = useLocalSearchParams<{ exercicioId?: string; treinoId?: string }>();
+    const idExercicio = typeof params.exercicioId === "string" ? params.exercicioId : undefined;
+    const idTreino = typeof params.treinoId === "string" ? params.treinoId : undefined;
 
     const [treino, setTreino] = useState<TreinoRecomendado | null>(null);
     const [carregandoTreino, setCarregandoTreino] = useState(true);
@@ -40,13 +49,46 @@ export default function TreinoIniciar() {
     const [resultados, setResultados] = useState<Record<string, string>>({});
     const [salvando, setSalvando] = useState(false);
 
+    // --------------------------------------------------
+    // Carrega o treino (recomendado, personalizado ou exercício único)
+    // --------------------------------------------------
     useEffect(() => {
         let cancelado = false;
 
         async function buscar() {
             try {
-                const dados = await chamarApi<TreinoRecomendado>("/v1/treinos/recomendado");
-                if (!cancelado) setTreino(dados);
+                if (idExercicio) {
+                    const ex = await chamarApi<ExercicioTreino>(
+                        `/v1/exercicios/${encodeURIComponent(idExercicio)}`
+                    );
+                    if (!cancelado) {
+                        setTreino({
+                            id: `exercicio-${idExercicio}`,
+                            nome: ex.nome,
+                            descricao:
+                                ex.objetivo ??
+                                `Exercício individual do atributo ${ex.atributo}.`,
+                            exercicios: [ex],
+                        });
+                    }
+                } else if (idTreino) {
+                    const t = await chamarApi<TreinoPersonalizado>(
+                        `/v1/meus-treinos/${encodeURIComponent(idTreino)}`
+                    );
+                    if (!cancelado) {
+                        setTreino({
+                            id: t.id,
+                            nome: t.nome,
+                            descricao: `${t.exercicios.length} exercícios • treino personalizado`,
+                            exercicios: t.exercicios,
+                        });
+                    }
+                } else {
+                    const dados = await chamarApi<TreinoRecomendado>(
+                        "/v1/treinos/recomendado"
+                    );
+                    if (!cancelado) setTreino(dados);
+                }
             } catch (erro: any) {
                 if (!cancelado) {
                     console.log("ERRO API (treino):", erro.message);
@@ -59,7 +101,7 @@ export default function TreinoIniciar() {
 
         buscar();
         return () => { cancelado = true; };
-    }, []);
+    }, [idExercicio, idTreino]);
 
     const exercicios = treino?.exercicios ?? [];
     const emResumo = passo === exercicios.length;
@@ -181,6 +223,12 @@ export default function TreinoIniciar() {
                     </Pressable>
 
                     <View style={estilos.cabecalho}>
+                        {idExercicio && (
+                            <Text style={estilos.tag}>EXERCÍCIO INDIVIDUAL</Text>
+                        )}
+                        {idTreino && (
+                            <Text style={estilos.tag}>TREINO PERSONALIZADO</Text>
+                        )}
                         <Text style={estilos.titulo}>{treino.nome}</Text>
 
                         {!iniciado && (
@@ -209,7 +257,6 @@ export default function TreinoIniciar() {
 
                             <View style={estilos.card}>
 
-                                {/* Vídeo: usa VideoAula se tiver ID, senão placeholder */}
                                 {exercicio.videoUrl ? (
                                     <VideoAula videoId={exercicio.videoUrl} altura={180} />
                                 ) : (
@@ -315,11 +362,7 @@ export default function TreinoIniciar() {
 }
 
 const estilos = StyleSheet.create({
-
-    fundo: {
-        flexGrow: 1,
-    },
-
+    fundo: { flexGrow: 1 },
     container: {
         flexGrow: 1,
         paddingHorizontal: 24,
@@ -334,8 +377,14 @@ const estilos = StyleSheet.create({
         marginBottom: 20,
     },
 
-    cabecalho: {
-        marginBottom: 25,
+    cabecalho: { marginBottom: 25 },
+
+    tag: {
+        color: Cores.laranja,
+        fontFamily: Fontes.titulo1,
+        fontSize: 10,
+        letterSpacing: 1,
+        marginBottom: 6,
     },
 
     titulo: {

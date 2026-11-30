@@ -47,7 +47,7 @@ export type ResultadoExercicio = {
 export type RegistroTreino = {
     treinoId: string;
     nomeTreino: string;
-    data: string; // ISO string
+    data: string;
     exercicios: ResultadoExercicio[];
 };
 
@@ -56,4 +56,11 @@ export type TreinoRecomendado = {
     nome: string;
     descricao: string;
     exercicios: ExercicioTreino[];
+};
+
+export type TreinoPersonalizado = {
+    id: string;
+    nome: string;
+    exercicios: ExercicioTreino[];
+    criadoEm: string;
 };

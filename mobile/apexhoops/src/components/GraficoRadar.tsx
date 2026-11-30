@@ -3,17 +3,31 @@ import Svg, { Polygon, Circle } from "react-native-svg";
 
 import { Cores } from "@/constants/Cores";
 import { Fontes } from "@/constants/Fontes";
+import { AtributoTreino } from "@/types/Treino";
 
 const TOTAL_ATRIBUTOS = 7;
 const ANGULO = 360 / TOTAL_ATRIBUTOS; // ~51.43°
 
 type GraficoRadarProps = {
     onSelecionarAtributo: (nome: string) => void;
+    valores: Record<AtributoTreino, number | null>;
     tamanho?: number;
 };
 
+// Ordem fixa dos eixos (mesma do backend)
+const ORDEM: AtributoTreino[] = [
+    "Arremesso",
+    "Finalização",
+    "Passe",
+    "Drible",
+    "Condicionamento",
+    "Mão Fraca",
+    "Defesa",
+];
+
 export default function GraficoRadar({
     onSelecionarAtributo,
+    valores,
     tamanho = 300,
 }: GraficoRadarProps) {
 
@@ -33,16 +47,13 @@ export default function GraficoRadar({
         return { x, y };
     };
 
-    // Ordem começa no topo e segue sentido horário
-    const atributos = [
-        { nome: "Arremesso",       valor: 85, deslocamento: { x: 0,  y: -10 } },
-        { nome: "Finalização",     valor: 75, deslocamento: { x: 8,  y: -6  } },
-        { nome: "Passe",           valor: 70, deslocamento: { x: 10, y: 0   } },
-        { nome: "Drible",          valor: 75, deslocamento: { x: 6,  y: 6   } },
-        { nome: "Condicionamento", valor: 60, deslocamento: { x: 0,  y: 8   } },
-        { nome: "Mão Fraca",       valor: 75, deslocamento: { x: -6, y: 6   } },
-        { nome: "Defesa",          valor: 75, deslocamento: { x: -10, y: 0  } },
-    ];
+    // null = 0 no desenho (polígono "encolhe" nesse eixo)
+    const atributos = ORDEM.map((nome, index) => ({
+        nome,
+        valor: valores[nome] ?? 0,
+        semDados: valores[nome] === null,
+        deslocamento: deslocamentoDoEixo(index),
+    }));
 
     const pontos = atributos.map((atributo, index) => {
         const angulo = index * ANGULO;
@@ -77,13 +88,11 @@ export default function GraficoRadar({
                 ]}
             >
                 <Svg width={tamanho} height={tamanho}>
-                    {/* Níveis do polígono (de fora para dentro) */}
                     <Polygon points={criarPoligono(130)} fill="none" stroke={Cores.laranja} strokeWidth={2} />
                     <Polygon points={criarPoligono(90)}  fill="none" stroke={Cores.laranja} strokeWidth={2} />
                     <Polygon points={criarPoligono(50)}  fill="none" stroke={Cores.laranja} strokeWidth={2} />
                     <Polygon points={criarPoligono(25)}  fill="none" stroke={Cores.laranja} strokeWidth={2} />
 
-                    {/* Área dos atributos */}
                     <Polygon
                         points={pontos.map((p) => `${p.x},${p.y}`).join(" ")}
                         fill={Cores.azul}
@@ -92,19 +101,17 @@ export default function GraficoRadar({
                         strokeWidth={3}
                     />
 
-                    {/* Pontos dos atributos */}
                     {pontos.map((ponto, index) => (
                         <Circle
                             key={index}
                             cx={ponto.x}
                             cy={ponto.y}
                             r={5 * escala}
-                            fill={Cores.azul}
+                            fill={atributos[index].semDados ? Cores.cinza_escuro : Cores.azul}
                         />
                     ))}
                 </Svg>
 
-                {/* Nomes dos atributos */}
                 {atributos.map((atributo, index) => {
                     const posicao = calcularPosicaoTexto(index * ANGULO);
                     return (
@@ -123,7 +130,12 @@ export default function GraficoRadar({
                             <Text
                                 style={[
                                     styles.textoAtributo,
-                                    { fontSize: 11 * escala },
+                                    {
+                                        fontSize: 11 * escala,
+                                        color: atributo.semDados
+                                            ? Cores.cinza_clara
+                                            : Cores.branco,
+                                    },
                                 ]}
                             >
                                 {atributo.nome}
@@ -134,6 +146,20 @@ export default function GraficoRadar({
             </View>
         </View>
     );
+}
+
+// Cada eixo tem um deslocamento para o texto não encostar na borda
+function deslocamentoDoEixo(index: number) {
+    const mapa = [
+        { x: 0,   y: -10 }, // Arremesso (topo)
+        { x: 8,   y: -6  }, // Finalização
+        { x: 10,  y: 0   }, // Passe
+        { x: 6,   y: 6   }, // Drible
+        { x: 0,   y: 8   }, // Condicionamento
+        { x: -6,  y: 6   }, // Mão Fraca
+        { x: -10, y: 0   }, // Defesa
+    ];
+    return mapa[index] ?? { x: 0, y: 0 };
 }
 
 const styles = StyleSheet.create({
@@ -149,7 +175,6 @@ const styles = StyleSheet.create({
         position: "absolute",
     },
     textoAtributo: {
-        color: Cores.branco,
         fontFamily: Fontes.secundaria,
         textAlign: "center",
     },
