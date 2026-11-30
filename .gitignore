@@ -143,3 +143,17 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# OS, IDE and local tooling
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.pem
+*.key
+*.p12
+*.jks
+.idea/
+.gradle/
+.firebase/
+.vercel/
+build/

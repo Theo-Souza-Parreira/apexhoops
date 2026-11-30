@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import "./Estatisticas.module (1).css";
+import "./Estatisticas.module.css";
 const classes = new Proxy({}, { get: (_target, key) => String(key) }) as Record<string, string>;
 import { useAutenticacao } from "../../hooks/useAutenticacao";
 import { buscarRegistros } from "../../services/RegistroService";
