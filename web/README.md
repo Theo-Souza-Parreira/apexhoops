@@ -1,75 +1,79 @@
-# React + TypeScript + Vite
+# ApexHoops Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicação Web do ApexHoops, construída com **React, TypeScript e Vite**. O projeto oferece páginas públicas de apresentação e acesso à plataforma, além de uma área autenticada para gerenciamento do perfil esportivo, treinos e acompanhamento de desempenho.
 
-Currently, two official plugins are available:
+## Funcionalidades e páginas
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Rota | Página | Acesso |
+|---|---|---|
+| / | Página inicial | Público |
+| /login | Login | Público |
+| /cadastrar | Cadastro | Público |
+| /baixar | Download do aplicativo | Público |
+| /sobre | Apresentação do projeto | Público |
+| /home2 | Área inicial autenticada | Autenticado |
+| /status | Estatísticas e evolução | Autenticado |
+| /treinos | Treinos | Autenticado |
+| /perfil | Perfil do atleta | Autenticado |
 
-## React Compiler
+As rotas autenticadas são protegidas pelo componente **RotaProtegida**. O estado de autenticação e o perfil do usuário são compartilhados pelo **AuthContext**.
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Tecnologias
 
-Note: This will impact Vite dev & build performances.
+- React e TypeScript;
+- Vite para desenvolvimento e build;
+- React Router para navegação;
+- Firebase Authentication e Cloud Firestore;
+- CSS Modules para estilos por componente;
+- React Icons para ícones;
+- Zod e React Hook Form para validação e formulários.
 
-## Expanding the ESLint configuration
+## Organização
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+    src/
+    ├── components/   # Layouts, navegação, componentes e proteção de rotas
+    ├── contexts/     # Contextos de autenticação e layout
+    ├── firebase/     # Inicialização do Firebase
+    ├── pages/
+    │   ├── public/         # Home, Login, Cadastro, Baixar e Sobre
+    │   └── authenticated/  # Home, Perfil, Treinos e Estatísticas
+    ├── routes/       # Configuração do React Router
+    ├── services/     # Autenticação, perfil, registros e upload de imagem
+    └── types/        # Tipos TypeScript
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Configuração do Firebase
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Crie um arquivo **.env.local** na pasta **web/** com as variáveis utilizadas por **src/firebase/Firebase.ts**:
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+    VITE_FIREBASE_API_KEY=
+    VITE_FIREBASE_AUTH_DOMAIN=
+    VITE_FIREBASE_PROJECT_ID=
+    VITE_FIREBASE_STORAGE_BUCKET=
+    VITE_FIREBASE_MESSAGING_SENDER_ID=
+    VITE_FIREBASE_APP_ID=
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Preencha os valores com a configuração do projeto Firebase compartilhado. Não envie arquivos de ambiente preenchidos ao repositório.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Instalação e execução
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Instale as dependências:
+
+    npm install
+
+Inicie o servidor de desenvolvimento:
+
+    npm run dev
+
+Gere a versão de produção:
+
+    npm run build
+
+Visualize localmente a versão compilada:
+
+    npm run preview
+
+Verifique o código com ESLint:
+
+    npm run lint
+
+O Vite informa no terminal o endereço local utilizado para abrir a aplicação no navegador.

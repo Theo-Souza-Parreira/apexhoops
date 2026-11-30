@@ -1,20 +1,104 @@
 # Backend — ApexHoops
 
-O ApexHoops utiliza o Firebase como back-end compartilhado entre as aplicações Web e Mobile.
+API REST do ApexHoops, desenvolvida com **Node.js, Express e TypeScript**. O servidor concentra regras de negócio relacionadas ao catálogo de exercícios, cálculo de atributos, recomendação de treinos, treinos personalizados e estatísticas.
 
-## Serviços utilizados
+A persistência é realizada no **Cloud Firestore** por meio do Firebase Admin SDK. As requisições protegidas são autenticadas com tokens emitidos pelo Firebase Authentication.
 
-- **Firebase Authentication:** cadastro, login e encerramento de sessão usando e-mail e senha.
-- **Cloud Firestore:** armazenamento dos dados de perfil dos atletas e informações utilizadas pelas aplicações.
-- **Variáveis de ambiente:** as configurações do Firebase não ficam fixadas no código-fonte. A Web utiliza variáveis `VITE_FIREBASE_*` e a Mobile utiliza `EXPO_PUBLIC_FIREBASE_*`.
+## Tecnologias
 
-## Fluxo de autenticação
+- Node.js e Express 5;
+- TypeScript;
+- Firebase Admin SDK;
+- Cloud Firestore;
+- Firebase Authentication para validação de ID tokens;
+- CORS e dotenv.
 
-1. O usuário cria uma conta com e-mail e senha.
-2. O Firebase Authentication cria a credencial.
-3. Os dados complementares do atleta são armazenados no Firestore.
-4. No login, a credencial é validada pelo Firebase.
-5. A Web protege as rotas autenticadas e a Mobile protege as telas por meio do fluxo do Expo Router.
-6. O logout encerra a sessão do Firebase e limpa a sessão local da aplicação Mobile.
+## Organização do código
 
-As aplicações Web e Mobile compartilham o mesmo projeto Firebase, garantindo que os dados e a autenticação estejam centralizados.
+    src/
+    ├── app.ts                 # Configuração do Express, CORS e registro das rotas
+    ├── server.ts              # Inicialização do servidor HTTP
+    ├── catalogo.ts            # Catálogo-base de exercícios
+    ├── config.ts              # Parâmetros do cálculo de atributos
+    ├── firebase.ts            # Inicialização do Firebase Admin e Firestore
+    ├── middleware/
+    │   └── autenticar.ts      # Validação do token Bearer
+    ├── rotas/                 # Endpoints REST
+    ├── scripts/
+    │   └── seed.ts            # Script para popular o catálogo no Firestore
+    ├── servicos/              # Regras de cálculo e recomendação
+    └── tipos/                 # Tipos e estruturas TypeScript
+
+## Autenticação das requisições
+
+As rotas funcionais utilizam o middleware de autenticação. O cliente envia o ID token do Firebase Authentication no cabeçalho:
+
+    Authorization: Bearer SEU_FIREBASE_ID_TOKEN
+
+O servidor valida o token com o Firebase Admin SDK e obtém o UID diretamente da credencial verificada. Caso o token esteja ausente, seja inválido ou esteja expirado, a API retorna HTTP 401.
+
+O endpoint **GET /health** é público e permite verificar a disponibilidade do servidor.
+
+## Endpoints
+
+Todas as rotas abaixo, exceto **/health**, exigem autenticação.
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| GET | /health | Verificação de disponibilidade |
+| GET | /v1/atributos | Calcula notas dos atributos com base nos registros recentes |
+| GET | /v1/treinos/recomendado | Recomenda um treino de acordo com perfil e desempenho |
+| GET | /v1/estatisticas | Retorna resumo semanal, metas, sequência e próximo treino |
+| GET | /v1/registros/:atributo | Retorna histórico e eficiência mensal do atributo |
+| GET | /v1/exercicios | Lista exercícios; aceita o filtro opcional tipo=bola ou tipo=fisico |
+| GET | /v1/exercicios/:id | Retorna os dados de um exercício |
+| POST | /v1/meus-treinos | Cria um treino personalizado |
+| GET | /v1/meus-treinos | Lista os treinos personalizados do usuário autenticado |
+| GET | /v1/meus-treinos/:id | Retorna um treino personalizado |
+| DELETE | /v1/meus-treinos/:id | Exclui um treino personalizado |
+
+## Lógica de recomendação
+
+O serviço de atributos calcula uma pontuação de 0 a 100 para cada resultado, considerando a proporção entre valor realizado e meta. A pontuação é limitada a 100; metas não positivas resultam em nota zero. Em seguida, os resultados disponíveis são consolidados por atributo.
+
+A recomendação utiliza o perfil do atleta e as notas calculadas para priorizar o fundamento com menor desempenho registrado. Também considera nível, posição, locais de treino, foco (basquete, físico ou combinado) e tempo disponível para estimar a quantidade de exercícios. Os filtros são flexibilizados progressivamente quando não há opções suficientes.
+
+Os parâmetros gerais do cálculo ficam em **src/config.ts**. Atualmente, a configuração define a quantidade de registros recentes considerados pelo cálculo de atributos e a versão da fórmula.
+
+## Configuração local
+
+Instale as dependências:
+
+    npm install
+
+Crie um arquivo **.env** local com as variáveis necessárias:
+
+    PORT=3000
+    ORIGEM_WEB=http://localhost:5173
+    GOOGLE_APPLICATION_CREDENTIALS=./chave-firebase.json
+
+- **PORT:** porta HTTP da API. O padrão do código é 3000.
+- **ORIGEM_WEB:** origens permitidas pelo CORS. Mais de uma origem pode ser informada separada por vírgula.
+- **GOOGLE_APPLICATION_CREDENTIALS:** caminho para o arquivo de credenciais de serviço reconhecido pelo Firebase Admin SDK.
+
+O arquivo de credenciais deve pertencer ao projeto Firebase correto. Mantenha-o fora do controle de versão e nunca publique chaves privadas no repositório.
+
+## Executar e compilar
+
+Modo de desenvolvimento:
+
+    npm run dev
+
+Compilação TypeScript:
+
+    npm run build
+
+Executar a versão compilada:
+
+    npm start
+
+O script de inicialização utiliza **src/server.ts** em desenvolvimento e **dist/server.js** após a compilação.
+
+## Banco de dados
+
+A API utiliza as coleções do Firestore descritas em [../database/README.md](../database/README.md). O catálogo-base de exercícios está em **src/catalogo.ts**, e o script de carga está em **src/scripts/seed.ts**.
