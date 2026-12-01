@@ -1,6 +1,6 @@
 import { autenticacao } from "@/services/Firebase";
 
-const URL_BASE = process.env.EXPO_PUBLIC_API_URL || "http://10.173.105.172:3000";
+const URL_BASE = process.env.EXPO_PUBLIC_API_URL;
 
 type OpcoesApi = {
     method?: "GET" | "POST" | "PUT" | "DELETE";
@@ -11,6 +11,10 @@ export async function chamarApi<T>(
     caminho: string,
     opcoes?: OpcoesApi
 ): Promise<T> {
+    if (!URL_BASE?.trim()) {
+        throw new Error("URL da API não configurada. Defina EXPO_PUBLIC_API_URL no arquivo .env.");
+    }
+
     const token = await autenticacao.currentUser?.getIdToken();
     if (!token) throw new Error("Usuário não autenticado");
 

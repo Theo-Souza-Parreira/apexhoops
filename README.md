@@ -87,7 +87,6 @@ As rotas funcionais ficam sob o prefixo **/v1** e, com exceção do endpoint de 
     apexhoops/
     ├── backend/              # API Express, regras de negócio e integração Firebase Admin
     ├── database/             # Documentação da estrutura do Cloud Firestore
-    ├── docs/                 # Documentação complementar do projeto
     ├── mobile/
     │   └── apexhoops/        # Aplicativo React Native + Expo
     ├── web/                  # Aplicação React + Vite
